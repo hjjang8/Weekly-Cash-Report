@@ -107,7 +107,7 @@ function renderTrend(trend = [], category = 'total') {
           ticks: {
             color: '#7C8898',
             font: { size: 11.5 },
-            ...(category === 'deposit' ? { stepSize: 0.5, autoSkip: false } : {}),
+            ...(category === 'deposit' ? { maxTicksLimit: 7 } : {}),
             callback: value => axisNumber.format(value) + '억',
           },
         },
