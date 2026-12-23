@@ -46,6 +46,15 @@ function renderTrend(trend = [], category = 'total') {
     return;
   }
 
+  const balancesByDate = new Map();
+  for (const key of ['krw', 'deposit', 'fx']) {
+    for (const { date, closing } of report?.movementsByCategory?.[key] ?? []) {
+      if (!balancesByDate.has(date)) balancesByDate.set(date, {});
+      balancesByDate.get(date)[key] = closing;
+    }
+  }
+  const totalsByDate = new Map((report?.trend ?? []).map(({ date, amount }) => [date, amount]));
+  const tooltipAmount = amount => Number.isFinite(amount) ? exact.format(amount) + '원' : '미집계';
   const labels = trend.map(({ date }) => trendDateLabel(date));
   const amounts = trend.map(({ amount }) => amount === null ? null : Math.round(amount / 1e7) / 10);
   canvas.setAttribute('aria-label', '일자별 ' + label + ' (억원). ' + labels.map((date, index) =>
@@ -70,6 +79,7 @@ function renderTrend(trend = [], category = 'total') {
         pointBorderWidth: 0,
         pointRadius: 4,
         pointHoverRadius: 6,
+        pointHitRadius: 10,
         datalabels: {
           display: ctx => amounts[ctx.dataIndex] !== null,
           color: '#A83D56',
@@ -96,7 +106,20 @@ function renderTrend(trend = [], category = 'total') {
           padding: 10,
           titleFont: { size: 12 },
           bodyFont: { size: 12.5 },
-          callbacks: { label: ctx => label + ': ' + format.format(ctx.parsed.y) + '억원' },
+          displayColors: false,
+          bodySpacing: 5,
+          callbacks: {
+            label: ({ dataIndex }) => {
+              const { date } = trend[dataIndex];
+              const balances = balancesByDate.get(date);
+              return ['krw', 'deposit', 'fx'].map(key =>
+                categoryLabels[key] + (key === 'fx' ? ' (원화 환산)' : '') + ': ' + tooltipAmount(balances?.[key]),
+              );
+            },
+            footer: items => items.length
+              ? '합계: ' + tooltipAmount(totalsByDate.get(trend[items[0].dataIndex].date))
+              : '',
+          },
         },
       },
       scales: {
