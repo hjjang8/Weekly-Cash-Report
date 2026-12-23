@@ -114,11 +114,12 @@ function renderTrend(trend = [], category = 'total') {
             label: ({ dataIndex }) => {
               const { date } = trend[dataIndex];
               if (category !== 'total') {
-                const accounts = accountsByDate.get(date) ?? [];
-                if (!accounts.length) return ['개별 계좌 내역 없음'];
+                const accounts = (accountsByDate.get(date) ?? [])
+                  .filter(({ amount }) => Number.isFinite(amount) && amount !== 0);
+                if (!accounts.length) return ['잔액 있는 계좌 없음'];
                 return accounts.map(({ bank, suffix, currency, amount }, index) => {
                   const accountLabel = (bank || '계좌 ' + (index + 1)) +
-                    (suffix ? ' (***' + suffix + ')' : bank ? ' (계좌 ' + (index + 1) + ')' : '') +
+                    (suffix ? ' (' + suffix + ')' : bank ? ' (계좌 ' + (index + 1) + ')' : '') +
                     (currency && currency !== 'KRW' ? ' ' + currency : '');
                   return accountLabel + ': ' + tooltipAmount(amount);
                 });
