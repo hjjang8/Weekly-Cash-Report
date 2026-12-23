@@ -54,7 +54,7 @@ function renderTrend(trend = [], category = 'total') {
     }
   }
   const totalsByDate = new Map((report?.trend ?? []).map(({ date, amount }) => [date, amount]));
-  const tooltipAmount = amount => Number.isFinite(amount) ? exact.format(amount) + '원' : '미집계';
+  const tooltipAmount = amount => Number.isFinite(amount) ? format.format(amount / 100000000) + '억원' : '미집계';
   const labels = trend.map(({ date }) => trendDateLabel(date));
   const amounts = trend.map(({ amount }) => amount === null ? null : Math.round(amount / 1e7) / 10);
   canvas.setAttribute('aria-label', '일자별 ' + label + ' (억원). ' + labels.map((date, index) =>
