@@ -54,6 +54,8 @@ function renderTrend(trend = [], category = 'total') {
     }
   }
   const totalsByDate = new Map((report?.trend ?? []).map(({ date, amount }) => [date, amount]));
+  const accountsByDate = new Map((report?.movementsByCategory?.[category] ?? [])
+    .map(({ date, accounts }) => [date, accounts ?? []]));
   const tooltipAmount = amount => Number.isFinite(amount) ? format.format(amount / 100000000) + '억원' : '미집계';
   const labels = trend.map(({ date }) => trendDateLabel(date));
   const amounts = trend.map(({ amount }) => amount === null ? null : Math.round(amount / 1e7) / 10);
@@ -111,13 +113,25 @@ function renderTrend(trend = [], category = 'total') {
           callbacks: {
             label: ({ dataIndex }) => {
               const { date } = trend[dataIndex];
+              if (category !== 'total') {
+                const accounts = accountsByDate.get(date) ?? [];
+                if (!accounts.length) return ['개별 계좌 내역 없음'];
+                return accounts.map(({ bank, suffix, currency, amount }, index) => {
+                  const accountLabel = (bank || '계좌 ' + (index + 1)) +
+                    (suffix ? ' (***' + suffix + ')' : bank ? ' (계좌 ' + (index + 1) + ')' : '') +
+                    (currency && currency !== 'KRW' ? ' ' + currency : '');
+                  return accountLabel + ': ' + tooltipAmount(amount);
+                });
+              }
               const balances = balancesByDate.get(date);
               return ['krw', 'deposit', 'fx'].map(key =>
                 categoryLabels[key] + (key === 'fx' ? ' (원화 환산)' : '') + ': ' + tooltipAmount(balances?.[key]),
               );
             },
             footer: items => items.length
-              ? '합계: ' + tooltipAmount(totalsByDate.get(trend[items[0].dataIndex].date))
+              ? '합계: ' + tooltipAmount(category === 'total'
+                ? totalsByDate.get(trend[items[0].dataIndex].date)
+                : trend[items[0].dataIndex].amount)
               : '',
           },
         },

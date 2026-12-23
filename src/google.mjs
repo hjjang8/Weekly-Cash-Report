@@ -86,7 +86,7 @@ export async function getWeek(config, requestedWeek, spreadsheetId) {
   if (!weeks.length) throw new Error('Missing weekly tabs');
   const week = requestedWeek ?? weeks[0];
   if (!weeks.includes(week)) return null;
-  const range = "'" + week.replaceAll("'", "''") + "'!C:O";
+  const range = "'" + week.replaceAll("'", "''") + "'!A:O";
   const result = await getJson('sheet-values', sheetsUrl + '/values/' + encodeURIComponent(range) +
     '?valueRenderOption=UNFORMATTED_VALUE', init);
   const summary = await atStage('balance-aggregation', () => {

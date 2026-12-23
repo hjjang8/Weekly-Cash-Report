@@ -13,6 +13,25 @@ const movementHeaders = {
   decreaseConverted: '출금액(환산)',
 };
 
+// Identify only known bank/account columns; never send a full account number to the client.
+function findColumn(header, aliases) {
+  const normalize = value => String(value ?? '').toLowerCase().replace(/[\s_.()\/-]/g, '');
+  const names = new Set(aliases.map(normalize));
+  return header.findIndex(value => names.has(normalize(value)));
+}
+
+function accountSuffix(value) {
+  if (typeof value === 'number' && !Number.isSafeInteger(value)) return null;
+  const input = String(value ?? '').trim();
+  if (!/^[0-9\s-]+$/.test(input)) return null;
+  const digits = input.replace(/\D/g, '');
+  return digits.length >= 3 ? digits.slice(-3) : null;
+}
+
+function bankLabel(value) {
+  return String(value ?? '').trim().replace(/[0-9][0-9\s-]{3,}/g, '').trim().slice(0, 40);
+}
+
 function balanceDate(value) {
   const input = String(value ?? '').trim();
   let date = input.replace(/[-.\/\s]/g, '');
@@ -54,6 +73,9 @@ export function summarize(week, rows) {
   ));
   if (Object.keys(headers).some(key => columns[key] === -1)) throw new Error('Missing balance headers');
 
+  const bankColumn = findColumn(header, ['은행', '은행명', '은행구분', '금융기관', '금융기관명', '거래은행', '거래은행명', '금융사', '금융사명', '기관명', 'bank', 'bank name']);
+  const accountColumn = findColumn(header, ['계좌번호', '계좌', '계좌No', '통장번호', '계좌식별번호', 'account number', 'account no']);
+
   const latest = { krw: null, deposit: null, fx: null };
   const daily = new Map();
   for (const row of data) {
@@ -61,11 +83,19 @@ export function summarize(week, rows) {
     const key = category(String(row[columns.kind] ?? '').trim(), currency);
     if (!key || row[columns.date] === '' || row[columns.date] == null) continue;
     const date = balanceDate(row[columns.date]);
-    if (!daily.has(date)) daily.set(date, { groups: {}, increase: 0, decrease: 0, flows: {} });
+    if (!daily.has(date)) daily.set(date, { groups: {}, increase: 0, decrease: 0, flows: {}, accounts: {} });
     const day = daily.get(date);
     const amounts = day.groups[key] ??= [];
     const domestic = currency === 'KRW';
-    amounts.push(row[domestic ? columns.raw : columns.converted]);
+    const amount = row[domestic ? columns.raw : columns.converted];
+    amounts.push(amount);
+    const accounts = day.accounts[key] ??= [];
+    accounts.push({
+      bank: bankLabel(row[bankColumn]),
+      suffix: accountSuffix(row[accountColumn]),
+      currency,
+      amount: Number.isFinite(amount) ? amount : null,
+    });
     if (!latest[key] || latest[key].date < date) latest[key] = { date, amounts };
 
     const increase = row[domestic ? columns.increase : columns.increaseConverted];
@@ -99,7 +129,7 @@ export function summarize(week, rows) {
     };
   });
   const movementsByCategory = Object.fromEntries(keys.map(key => [key, orderedDates.map(date => {
-    const { groups, flows } = daily.get(date);
+    const { groups, flows, accounts } = daily.get(date);
     const flow = flows[key];
     const increase = Number.isFinite(flow?.increase) ? flow.increase : null;
     const decrease = Number.isFinite(flow?.decrease) ? flow.decrease : null;
@@ -109,6 +139,7 @@ export function summarize(week, rows) {
       decrease,
       net: increase === null || decrease === null ? null : increase - decrease,
       closing: groups[key]?.every(Number.isFinite) ? sum(groups[key]) : null,
+      accounts: accounts[key] ?? [],
     };
   })]));
   const trend = movements.map(({ date, closing }) => ({ date, amount: closing }));
